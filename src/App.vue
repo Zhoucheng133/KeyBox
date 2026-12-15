@@ -1,6 +1,6 @@
 <template>
   <TitleBar />
-  <Transition name="fade">
+  <Transition name="fade">  
     <Startup v-if="dbPath==''" />
   </Transition>
 </template>
@@ -12,12 +12,15 @@ import TitleBar from './components/TitleBar.vue';
 import { storeToRefs } from "pinia";
 import store from './store/index.ts';
 import Startup from './views/Startup.vue';
+import { isTauri } from '@tauri-apps/api/core';
 
 const { dbPath }=storeToRefs(store());
 
 onMounted(async ()=>{
-  const appWindow = getCurrentWindow()
-  appWindow.show();
+  if(isTauri()){
+    const appWindow = getCurrentWindow()
+    appWindow.show();
+  }
 })
 </script>
 
