@@ -34,11 +34,8 @@
       </form>
       <template v-else-if="dialog === 'settings'">
         <fieldset class="theme-setting">
-          <legend>{{ t('settings.language') }}</legend>
-          <div class="segments">
-            <button v-for="option in languages" :key="option.value" :lang="option.value"
-              :aria-pressed="locale === option.value" @click="locale = option.value">{{ option.label }}</button>
-          </div>
+          <legend id="language-label">{{ t('settings.language') }}</legend>
+          <SelectMenu v-model="locale" :options="languages" labelledby="language-label" />
         </fieldset>
         <fieldset class="theme-setting">
           <legend>{{ t('settings.theme') }}</legend>
@@ -75,6 +72,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { version } from '../package.json';
 import Modal from './components/Modal.vue';
 import PasswordInput from './components/PasswordInput.vue';
+import SelectMenu from './components/SelectMenu.vue';
 import TitleBar from './components/TitleBar.vue';
 import Startup from './views/Startup.vue';
 import VaultView from './views/Vault.vue';
