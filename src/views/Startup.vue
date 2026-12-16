@@ -1,6 +1,6 @@
 <template>
-  <main class="startup-page" :style="{'padding-top': isWindows ? '24px' : '40px'}">
-    
+  <main class="startup-page">
+
     <section class="welcome-content" aria-labelledby="welcome-title">
       <div class="welcome-mark" aria-hidden="true">
         <span class="mark-orbit mark-orbit-one"></span>
@@ -15,11 +15,11 @@
       <p class="welcome-description">管理你的数据库与密钥，一切从这里开始。</p>
 
       <div class="action-row">
-        <button class="action-button action-button-primary" type="button" @click="create">
+        <button class="action-button action-button-primary" type="button" @click="emit('create')">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>添加数据库</span>
         </button>
-        <button class="action-button action-button-secondary" type="button" @click="open()">
+        <button class="action-button action-button-secondary" type="button" @click="emit('open')">
           <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
           <span>打开数据库</span>
         </button>
@@ -37,16 +37,29 @@
         </div>
         <span class="drop-hint">拖放打开</span>
       </div>
+      <section class="recent" aria-labelledby="recent-title">
+        <h2 id="recent-title"><i class="fa-solid fa-clock-rotate-left"></i> 最近打开</h2>
+        <ul v-if="history.length" class="recent-list">
+          <li v-for="path in history" :key="path">
+            <button :title="path" @click="emit('open', path)">
+              <i class="fa-solid fa-database"></i>
+              <span><strong>{{ fileName(path) }}</strong><small>{{ path }}</small></span>
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </li>
+        </ul>
+        <p v-else class="recent-empty">打开过的密码库会显示在这里</p>
+      </section>
     </section>
 
     <footer class="startup-footer">
       <nav class="footer-actions" aria-label="更多选项">
-        <button class="footer-button" type="button" @click="about">
+        <button class="footer-button" type="button" @click="emit('about')">
           <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
           关于
         </button>
         <span class="footer-divider" aria-hidden="true"></span>
-        <button class="footer-button" type="button" @click="settings">
+        <button class="footer-button" type="button" @click="emit('settings')">
           <i class="fa-solid fa-gear" aria-hidden="true"></i>
           设置
         </button>
@@ -56,18 +69,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { platform } from '@tauri-apps/plugin-os';
+import { fileName } from '../store';
 
-const isWindows = computed(()=>{
-  if(!isTauri()) return false;
-  const os = platform()
-  return os==='windows';
-})
-
+defineProps<{ history: string[] }>();
+const emit = defineEmits<{ open: [path?: string]; create: []; about: []; settings: [] }>();
 const isDragging = ref(false);
 const droppedFileName = ref('');
 
@@ -96,8 +105,7 @@ onMounted(async () => {
         if (!path) return;
 
         droppedFileName.value = path.split(/[\\/]/).pop() || path;
-        // emit('open-database', path);
-        open(path);
+        emit('open', path);
       }
     });
 
@@ -111,24 +119,6 @@ onMounted(async () => {
   }
 });
 
-const open = (path: string | undefined)=>{
-  if(!path){
-    // TODO: Select
-  }
-}
-
-const create = ()=>{
-
-}
-
-const about = ()=>{
-
-}
-
-const settings = ()=>{
-
-}
-
 onBeforeUnmount(() => {
   isUnmounted = true;
   unlistenDragDrop?.();
@@ -137,22 +127,16 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .startup-page {
-  --ink: #202943;
-  --muted: #8089a0;
-  --accent: #5868dc;
-  --accent-dark: #4859ca;
-
   display: flex;
   box-sizing: border-box;
   width: 100%;
   height: 100vh;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 40px 48px 20px;
   color: var(--ink);
-  background:
-    radial-gradient(ellipse at 50% 46%, rgba(222, 228, 255, 0.72) 0, rgba(243, 245, 252, 0) 44%),
-    linear-gradient(135deg, #f9faff 0%, #f4f6fb 54%, #f8f8fc 100%);
+  background: var(--page-bg);
   font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
   position: fixed;
   top: 0;
@@ -311,7 +295,7 @@ onBeforeUnmount(() => {
 
 h1 {
   margin: 0;
-  color: #252e48;
+  color: var(--ink);
   font-size: clamp(26px, 4vw, 32px);
   font-weight: 700;
   letter-spacing: -0.045em;
@@ -503,8 +487,8 @@ h1 {
 
 @media (max-width: 600px) {
   .startup-page {
-    min-height: 500px;
-    padding: 20px 22px 17px;
+    min-height: 100%;
+    padding: 40px 22px 17px;
   }
 
   .action-row {
@@ -541,4 +525,20 @@ h1 {
     transition-duration: 0.01ms !important;
   }
 }
+
+.recent { width: 100%; margin: 18px 0 0; text-align: left; }
+.recent h2 { display: flex; align-items: center; gap: 8px; color: var(--secondary); font-size: 12px; font-weight: 600; }
+.recent-empty { margin: 7px 0 0 21px; font-size: 12px; color: var(--muted); }
+.recent-list { margin: 7px 0 0; padding: 0; max-height: 108px; overflow: auto; }
+.recent-list button { display: flex; width: 100%; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 9px; color: var(--accent); text-align: left; }
+.recent-list button:hover { background: var(--soft); }
+.recent-list span { min-width: 0; flex: 1; }
+.recent-list strong, .recent-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-list strong { font-size: 12px; font-weight: 600; color: var(--ink); }
+.recent-list small { font-size: 10px; color: var(--muted); }
+.recent-list .fa-chevron-right { font-size: 10px; color: var(--muted); }
+html[data-theme=dark] .drop-zone, html[data-theme=dark] .action-button-secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+html[data-theme=dark] .drop-title { color: var(--ink); }
+html[data-theme=dark] .drop-icon, html[data-theme=dark] .drop-hint { color: var(--accent); background: var(--soft); }
+html[data-theme=dark] .eyebrow, html[data-theme=dark] .footer-button { color: var(--secondary); }
 </style>
