@@ -68,6 +68,7 @@ import { useI18n } from 'vue-i18n';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { listen } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { version } from '../package.json';
 import Modal from './components/Modal.vue';
@@ -103,6 +104,14 @@ function applyTheme() {
 watch(() => store.theme, applyTheme, { immediate: true });
 media.addEventListener('change', applyTheme);
 onBeforeUnmount(() => media.removeEventListener('change', applyTheme));
+
+let unlistenMenu: (() => void) | undefined;
+async function syncMenuLocale() {
+  if (!isTauri()) return;
+  try { await invoke('set_app_menu', { locale: locale.value }); } catch {}
+}
+watch(locale, syncMenuLocale, { immediate: true });
+onBeforeUnmount(() => unlistenMenu?.());
 
 function show(kind: Dialog) {
   if (!busy.value && !dialog.value) dialog.value = kind;
@@ -158,6 +167,9 @@ async function lock() {
 }
 onMounted(async () => {
   if (!isTauri()) return;
+  unlistenMenu = await listen<string>('menu', ({ payload }) => {
+    if (payload === 'settings' || payload === 'about') show(payload);
+  });
   busy.value = true;
   let last: string | undefined;
   try {
