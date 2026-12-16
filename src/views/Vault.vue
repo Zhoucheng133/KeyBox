@@ -7,6 +7,7 @@
           <h1 :title="store.dbPath">{{ fileName(store.dbPath) }}</h1>
           <span><i class="fa-solid fa-lock-open"></i> 已解锁</span>
         </div>
+        <button class="btn" @click="openChangePassword"><i class="fa-solid fa-key"></i> 修改密码</button>
         <button class="btn lock-button" @click="emit('lock')"><i class="fa-solid fa-lock"></i> 锁定</button>
       </header>
 
@@ -115,6 +116,20 @@
             <button class="btn danger" :disabled="busy" @click="remove">删除记录</button>
           </div>
         </template>
+        <form v-else-if="dialog === 'password'" novalidate @submit.prevent="changePassword">
+          <label for="current-master">原主密码</label>
+          <PasswordInput id="current-master" v-model="currentPassword" data-focus :disabled="busy" placeholder="输入当前主密码" />
+          <label for="new-master">新主密码</label>
+          <PasswordInput id="new-master" v-model="newPassword" :disabled="busy" placeholder="输入新主密码" />
+          <label for="confirm-master">重复新主密码</label>
+          <PasswordInput id="confirm-master" v-model="confirmPassword" :disabled="busy" placeholder="再次输入新主密码" />
+          <p class="form-note">主密码遗忘后无法恢复，请妥善保管。修改后当前会话仍然有效。</p>
+          <p v-if="error" class="error-text" role="alert">{{ error }}</p>
+          <div class="modal-actions">
+            <button class="btn" type="button" :disabled="busy" @click="dismiss">取消</button>
+            <button class="btn primary" :disabled="busy">确认修改</button>
+          </div>
+        </form>
         <template v-else>
           <p class="message" role="alert">{{ error }}</p>
           <div class="modal-actions"><button class="btn primary" @click="dismiss">知道了</button></div>
@@ -173,20 +188,27 @@ async function copyPassword() {
     busy.value = false;
   }
 }
-const dialog = ref<'edit' | 'delete' | 'error' | null>(null);
+const dialog = ref<'edit' | 'delete' | 'password' | 'error' | null>(null);
 const editing = ref<RecordSummary>();
 const busy = ref(false);
 const error = ref('');
 const blank = (): RecordFields => ({ name: '', username: '', email: '', password: '' });
 const fields = ref(blank());
+const currentPassword = ref('');
+const newPassword = ref('');
+const confirmPassword = ref('');
 const dialogTitle = computed(() => dialog.value === 'edit' ? (editing.value ? '编辑记录' : '添加记录')
-  : dialog.value === 'delete' ? '删除记录' : '操作未完成');
-const dialogIcon = computed(() => dialog.value === 'edit' ? 'fa-solid fa-pen' : dialog.value === 'delete' ? 'fa-regular fa-trash-can' : 'fa-solid fa-circle-exclamation');
+  : dialog.value === 'delete' ? '删除记录' : dialog.value === 'password' ? '修改主密码' : '操作未完成');
+const dialogIcon = computed(() => dialog.value === 'edit' ? 'fa-solid fa-pen' : dialog.value === 'delete' ? 'fa-regular fa-trash-can'
+  : dialog.value === 'password' ? 'fa-solid fa-key' : 'fa-solid fa-circle-exclamation');
 function dismiss() {
   if (busy.value) return;
   dialog.value = null;
   fields.value = blank();
   editing.value = undefined;
+  currentPassword.value = '';
+  newPassword.value = '';
+  confirmPassword.value = '';
   error.value = '';
 }
 function report(reason: unknown) { error.value = String(reason); dialog.value = 'error'; }
@@ -218,6 +240,29 @@ async function save() {
   try {
     selectedId.value = await store.saveRecord(fields.value, editing.value);
     if (!filtered.value.some(r => r.id === selectedId.value)) query.value = '';
+    busy.value = false;
+    dismiss();
+  } catch (reason) { error.value = String(reason); }
+  finally { busy.value = false; }
+}
+function openChangePassword() {
+  if (busy.value || dialog.value) return;
+  revealed.value = null;
+  currentPassword.value = '';
+  newPassword.value = '';
+  confirmPassword.value = '';
+  error.value = '';
+  dialog.value = 'password';
+}
+async function changePassword() {
+  if (busy.value) return;
+  if (!currentPassword.value) { error.value = '请输入原主密码。'; return; }
+  if (!newPassword.value) { error.value = '请输入新主密码。'; return; }
+  if (newPassword.value !== confirmPassword.value) { error.value = '两次输入的新主密码不一致。'; return; }
+  busy.value = true;
+  error.value = '';
+  try {
+    await store.changeMasterPassword(currentPassword.value, newPassword.value);
     busy.value = false;
     dismiss();
   } catch (reason) { error.value = String(reason); }

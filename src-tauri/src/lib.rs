@@ -13,6 +13,14 @@ impl Session {
         let guard = self.0.lock().map_err(|_| "密码库会话异常。")?;
         action(guard.as_ref().ok_or("请先解锁密码库。")?)
     }
+
+    fn with_mut<T>(
+        &self,
+        action: impl FnOnce(&mut Vault) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut guard = self.0.lock().map_err(|_| "密码库会话异常。")?;
+        action(guard.as_mut().ok_or("请先解锁密码库。")?)
+    }
 }
 
 #[tauri::command(async)]
@@ -46,6 +54,17 @@ fn unlock_database(
     let records = vault.list()?;
     *guard = Some(vault);
     Ok(records)
+}
+
+#[tauri::command(async)]
+fn change_master_password(
+    state: State<'_, Session>,
+    current: String,
+    new: String,
+) -> Result<(), String> {
+    let current = Zeroizing::new(current);
+    let new = Zeroizing::new(new);
+    state.with_mut(|vault| vault.change_password(&current, &new))
 }
 
 #[tauri::command]
@@ -83,6 +102,7 @@ pub fn run() {
             existing_files,
             inspect_database,
             unlock_database,
+            change_master_password,
             lock_database,
             record_password,
             save_record,

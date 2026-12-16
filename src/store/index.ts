@@ -58,6 +58,10 @@ export const useKeyBox = defineStore('keybox', () => {
     history.value = [path, ...history.value.filter(p => p !== path)];
   }
 
+  async function changeMasterPassword(current: string, newPassword: string) {
+    await invoke('change_master_password', { current, new: newPassword });
+  }
+
   async function lock() {
     await invoke('lock_database');
     records.value = [];
@@ -83,5 +87,5 @@ export const useKeyBox = defineStore('keybox', () => {
     return invoke<string>('record_password', { id: record.id, revision: record.revision });
   }
 
-  return { theme, autoOpen, history, dbPath, records, scanHistory, unlock, lock, saveRecord, deleteRecord, readPassword };
+  return { theme, autoOpen, history, dbPath, records, scanHistory, unlock, changeMasterPassword, lock, saveRecord, deleteRecord, readPassword };
 });

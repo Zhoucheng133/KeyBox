@@ -51,6 +51,7 @@ impl Fields {
 
 pub struct Vault {
     db: Connection,
+    salt: Vec<u8>,
     key: Key,
 }
 
@@ -197,7 +198,11 @@ impl Vault {
         if header.wrapped_key != wrapped {
             return Err("目标文件已发生变化。".into());
         }
-        Ok(Self { db, key })
+        Ok(Self {
+            db,
+            salt: header.salt,
+            key,
+        })
     }
 
     pub fn open(path: &Path, password: &str) -> Result<Self> {
@@ -208,7 +213,50 @@ impl Vault {
             .map_err(|_| "主密码不正确，或数据库密钥已损坏。")?;
         let mut key = Key::default();
         key.copy_from_slice(&raw);
-        Ok(Self { db, key })
+        Ok(Self {
+            db,
+            salt: header.salt,
+            key,
+        })
+    }
+
+    // Re-wrap the unchanged data key under a new master password. Records stay untouched.
+    pub fn change_password(&mut self, current: &str, new: &str) -> Result<()> {
+        if current.is_empty() {
+            return Err("请输入原主密码。".into());
+        }
+        if new.is_empty() {
+            return Err("请输入新主密码。".into());
+        }
+        let master = wrapping_key(current, &self.salt)?;
+        let wrapped: Vec<u8> = self
+            .db
+            .query_row("SELECT wrapped_key FROM keybox WHERE id=1", [], |r| {
+                r.get(0)
+            })
+            .map_err(sql_error)?;
+        let raw = unseal(&master, &wrapped, KEY_CONTEXT)
+            .map_err(|_| "原主密码不正确，或数据库密钥已损坏。".to_owned())?;
+        if raw.as_slice() != &self.key[..] {
+            return Err(DAMAGED.into());
+        }
+
+        let salt = random::<16>()?;
+        let new_master = wrapping_key(new, &salt)?;
+        let new_wrapped = seal(&new_master, self.key.as_ref(), KEY_CONTEXT)?;
+        let tx = self.db.transaction().map_err(sql_error)?;
+        let count = tx
+            .execute(
+                "UPDATE keybox SET salt=?1, wrapped_key=?2 WHERE id=1",
+                params![salt, new_wrapped],
+            )
+            .map_err(sql_error)?;
+        if count != 1 {
+            return Err("更新主密码失败，请重新打开密码库后再试。".into());
+        }
+        tx.commit().map_err(sql_error)?;
+        self.salt = salt.to_vec();
+        Ok(())
     }
 
     fn decode(&self, id: &str, revision: i64, blob: &[u8]) -> Result<Fields> {
@@ -363,6 +411,29 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn change_master_password_keeps_records() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("change.db");
+        let mut vault = Vault::create(&path, "old master").unwrap();
+        let item = vault.save(fields("secret value"), None).unwrap();
+
+        assert!(vault.change_password("", "new master").is_err());
+        assert!(vault.change_password("wrong", "new master").is_err());
+        assert!(vault.change_password("old master", "").is_err());
+        assert!(Vault::open(&path, "old master").is_ok());
+
+        vault.change_password("old master", "new master").unwrap();
+        assert!(Vault::open(&path, "old master").is_err());
+        let reopened = Vault::open(&path, "new master").unwrap();
+        assert_eq!(reopened.password(&item.id, 1).unwrap(), "secret value");
+        assert_eq!(reopened.list().unwrap().len(), 1);
+        let bytes = std::fs::read(&path).unwrap();
+        for secret in ["new master", "secret value"] {
+            assert!(!bytes.windows(secret.len()).any(|w| w == secret.as_bytes()));
+        }
     }
 
     #[test]
