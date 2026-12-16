@@ -132,6 +132,7 @@ input::-ms-reveal { display: none; }
 .detail-fields > div { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .detail-fields dt { color: var(--muted); font-size: 11px; }
 .detail-fields dd { margin: 3px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-value { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .secret { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: ui-monospace, monospace; }
 .detail-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
 .delete-button:hover { color: var(--danger); }

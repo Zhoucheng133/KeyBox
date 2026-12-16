@@ -38,14 +38,38 @@
               <h2>{{ recordName(selected) }}</h2>
             </div>
             <dl class="detail-fields">
-              <div><dt>用户名</dt><dd>{{ selected.username || '未填写' }}</dd></div>
-              <div><dt>电子邮箱</dt><dd>{{ selected.email || '未填写' }}</dd></div>
-              <div><dt>密码</dt><dd class="secret">
-                <span>{{ revealed === null ? '••••••••' : revealed }}</span>
-                <button class="icon-button" :aria-label="revealed === null ? '显示密码' : '隐藏密码'" @click="toggleSecret">
-                  <i :class="revealed === null ? 'fa-regular fa-eye' : 'fa-regular fa-eye-slash'"></i>
-                </button>
-              </dd></div>
+              <div v-if="selected.username">
+                <dt>用户名</dt>
+                <dd class="record-value">
+                  <span>{{ selected.username }}</span>
+                  <button class="icon-button" aria-label="复制用户名" title="复制用户名" @click="copyText(selected.username, 'username')">
+                    <i :class="copiedField === 'username' ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
+                  </button>
+                </dd>
+              </div>
+              <div v-if="selected.email">
+                <dt>电子邮箱</dt>
+                <dd class="record-value">
+                  <span>{{ selected.email }}</span>
+                  <button class="icon-button" aria-label="复制电子邮箱" title="复制电子邮箱" @click="copyText(selected.email, 'email')">
+                    <i :class="copiedField === 'email' ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
+                  </button>
+                </dd>
+              </div>
+              <div>
+                <dt>密码</dt>
+                <dd class="secret">
+                  <span>{{ revealed === null ? '••••••••' : revealed }}</span>
+                  <div style="display: flex; gap: 4px;">
+                    <button class="icon-button" :aria-label="revealed === null ? '显示密码' : '隐藏密码'" :title="revealed === null ? '显示密码' : '隐藏密码'" @click="toggleSecret">
+                      <i :class="revealed === null ? 'fa-regular fa-eye' : 'fa-regular fa-eye-slash'"></i>
+                    </button>
+                    <button class="icon-button" aria-label="复制密码" title="复制密码" @click="copyPassword">
+                      <i :class="copiedField === 'password' ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
+                    </button>
+                  </div>
+                </dd>
+              </div>
             </dl>
             <div class="detail-actions">
               <button class="btn" @click="edit(selected)"><i class="fa-solid fa-pen"></i> 编辑</button>
@@ -117,6 +141,38 @@ const selected = computed(() => filtered.value.find(r => r.id === selectedId.val
 const initial = (item: RecordSummary) => Array.from(recordName(item))[0].toLocaleUpperCase();
 const revealed = ref<string | null>(null);
 watch(selected, () => { revealed.value = null; }, { flush: 'sync' });
+const copiedField = ref<string | null>(null);
+let copyTimeout: number | null = null;
+
+async function copyText(text: string, fieldKey: string) {
+  if (!text || busy.value) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    copiedField.value = fieldKey;
+    if (copyTimeout) clearTimeout(copyTimeout);
+    copyTimeout = window.setTimeout(() => {
+      if (copiedField.value === fieldKey) {
+        copiedField.value = null;
+      }
+    }, 1500);
+  } catch (err) {
+    console.error('Failed to copy text:', err);
+  }
+}
+
+async function copyPassword() {
+  const item = selected.value;
+  if (!item || busy.value) return;
+  busy.value = true;
+  try {
+    const pwd = revealed.value !== null ? revealed.value : await store.readPassword(item);
+    await copyText(pwd, 'password');
+  } catch (reason) {
+    report(reason);
+  } finally {
+    busy.value = false;
+  }
+}
 const dialog = ref<'edit' | 'delete' | 'error' | null>(null);
 const editing = ref<RecordSummary>();
 const busy = ref(false);
