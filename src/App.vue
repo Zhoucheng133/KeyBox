@@ -9,57 +9,65 @@
   </div>
 
   <Transition name="modal">
-    <Modal v-if="dialog" :key="dialog" :title="titles[dialog]" :icon="icons[dialog]" :busy="busy" @close="dismiss">
+    <Modal v-if="dialog" :key="dialog" :title="t(titles[dialog])" :icon="icons[dialog]" :busy="busy" @close="dismiss">
       <form v-if="dialog === 'create' || dialog === 'unlock'" novalidate @submit.prevent="authenticate">
         <div class="file-card">
           <i class="fa-regular fa-file-lines"></i>
           <div><strong>{{ fileName(path) }}</strong><small>{{ path }}</small></div>
         </div>
-        <label for="master">主密码</label>
+        <label for="master">{{ t('auth.master') }}</label>
         <PasswordInput id="master" v-model="password" data-focus :disabled="busy"
-          :placeholder="dialog === 'create' ? '为这个密码库设置主密码' : '输入主密码以解锁'" />
+          :placeholder="dialog === 'create' ? t('auth.setMaster') : t('auth.enterMaster')" />
         <template v-if="dialog === 'create'">
-          <label for="confirmation">确认主密码</label>
-          <PasswordInput id="confirmation" v-model="confirmation" :disabled="busy" placeholder="再次输入主密码" />
-          <p class="form-note">请妥善保管主密码，遗忘后无法恢复库中的记录。</p>
+          <label for="confirmation">{{ t('auth.confirm') }}</label>
+          <PasswordInput id="confirmation" v-model="confirmation" :disabled="busy" :placeholder="t('auth.repeat')" />
+          <p class="form-note">{{ t('auth.note') }}</p>
         </template>
         <p v-if="error" class="error-text" role="alert">{{ error }}</p>
         <div class="modal-actions">
-          <button class="btn" type="button" :disabled="busy" @click="dismiss">取消</button>
+          <button class="btn" type="button" :disabled="busy" @click="dismiss">{{ t('common.cancel') }}</button>
           <button class="btn primary" :disabled="busy">
             <i v-if="busy" class="fa-solid fa-circle-notch fa-spin"></i>
-            {{ dialog === 'create' ? '创建密码库' : '解锁密码库' }}
+            {{ dialog === 'create' ? t('auth.create') : t('auth.unlock') }}
           </button>
         </div>
       </form>
       <template v-else-if="dialog === 'settings'">
         <fieldset class="theme-setting">
-          <legend>外观模式</legend>
+          <legend>{{ t('settings.language') }}</legend>
+          <div class="segments">
+            <button v-for="option in languages" :key="option.value" :lang="option.value"
+              :aria-pressed="locale === option.value" @click="locale = option.value">{{ option.label }}</button>
+          </div>
+        </fieldset>
+        <fieldset class="theme-setting">
+          <legend>{{ t('settings.theme') }}</legend>
           <div class="segments">
             <button v-for="option in themes" :key="option.value" :aria-pressed="store.theme === option.value"
-              @click="store.theme = option.value"><i :class="option.icon"></i>{{ option.label }}</button>
+              @click="store.theme = option.value"><i :class="option.icon"></i>{{ t('settings.' + option.value) }}</button>
           </div>
         </fieldset>
         <div class="setting-line">
-          <div><strong id="auto-label">自动打开上次的密码库</strong><small>启动时提示输入该库的主密码</small></div>
+          <div><strong id="auto-label">{{ t('settings.reopen') }}</strong><small>{{ t('settings.reopenHint') }}</small></div>
           <button class="switch" role="switch" aria-labelledby="auto-label" :aria-checked="store.autoOpen"
             @click="store.autoOpen = !store.autoOpen"><span></span></button>
         </div>
       </template>
       <div v-else-if="dialog === 'about'" class="about">
         <img src="/icon.png" alt="" width="68" height="68" />
-        <h3>KeyBox</h3><span class="version">版本 {{ version }}</span>
-        <p>一个保存在本机的密码管理工具。每个密码库都是独立的加密 SQLite 文件，可以保存在你选择的位置。</p>
+        <h3>KeyBox</h3><span class="version">{{ t('about.version', { version }) }}</span>
+        <p>{{ t('about.description') }}</p>
       </div>
       <template v-else>
         <p class="message" role="alert">{{ error }}</p>
-        <div class="modal-actions"><button class="btn primary" @click="dismiss">知道了</button></div>
+        <div class="modal-actions"><button class="btn primary" @click="dismiss">{{ t('common.ok') }}</button></div>
       </template>
     </Modal>
   </Transition>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -71,9 +79,12 @@ import TitleBar from './components/TitleBar.vue';
 import Startup from './views/Startup.vue';
 import VaultView from './views/Vault.vue';
 import { fileName, useKeyBox } from './store';
+import { languages, errorMessage } from './i18n';
+
+const { t, locale } = useI18n({ useScope: 'global' });
 
 const store = useKeyBox();
-const titles = { create: '创建密码库', unlock: '解锁密码库', settings: '设置', about: '关于 KeyBox', error: '操作未完成' };
+const titles = { create: 'auth.create', unlock: 'auth.unlock', settings: 'common.settings', about: 'about.title', error: 'common.failed' } as const;
 const icons = { create: 'fa-solid fa-plus', unlock: 'fa-solid fa-lock', settings: 'fa-solid fa-gear', about: 'fa-solid fa-vault', error: 'fa-solid fa-circle-exclamation' };
 type Dialog = keyof typeof titles;
 const dialog = ref<Dialog | null>(null);
@@ -83,9 +94,9 @@ const password = ref('');
 const confirmation = ref('');
 const error = ref('');
 const themes = [
-  { value: 'auto', label: '自动', icon: 'fa-solid fa-circle-half-stroke' },
-  { value: 'light', label: '浅色', icon: 'fa-regular fa-sun' },
-  { value: 'dark', label: '深色', icon: 'fa-regular fa-moon' },
+  { value: 'auto', icon: 'fa-solid fa-circle-half-stroke' },
+  { value: 'light', icon: 'fa-regular fa-sun' },
+  { value: 'dark', icon: 'fa-regular fa-moon' },
 ] as const;
 const media = window.matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
@@ -107,18 +118,18 @@ function dismiss() {
   path.value = '';
 }
 function report(reason: unknown) {
-  error.value = String(reason);
+  error.value = errorMessage(reason);
   dialog.value = 'error';
 }
 async function choose(create: boolean, recentPath?: string) {
   if (busy.value || dialog.value || store.dbPath) return;
-  if (!isTauri()) { report('请在 KeyBox 桌面应用中打开本地密码库。'); return; }
+  if (!isTauri()) { report({ code: 'desktopOnly' }); return; }
   busy.value = true;
   try {
-    const filters = [{ name: 'SQLite 密码库', extensions: ['sqlite', 'db', 'sqlite3'] }, { name: '所有文件', extensions: ['*'] }];
+    const filters = [{ name: t('picker.sqlite'), extensions: ['sqlite', 'db', 'sqlite3'] }, { name: t('picker.all'), extensions: ['*'] }];
     const selected = recentPath ?? (create
-      ? await save({ title: '创建密码库', defaultPath: '我的密码库.sqlite', filters })
-      : await open({ title: '打开密码库', multiple: false, directory: false, filters }));
+      ? await save({ title: t('auth.create'), defaultPath: t('picker.defaultName'), filters })
+      : await open({ title: t('picker.open'), multiple: false, directory: false, filters }));
     if (!selected) return;
     if (!create) await invoke('inspect_database', { path: selected });
     path.value = selected;
@@ -129,15 +140,15 @@ async function choose(create: boolean, recentPath?: string) {
 async function authenticate() {
   if (busy.value) return;
   const create = dialog.value === 'create';
-  if (!password.value) { error.value = '请输入主密码。'; return; }
-  if (create && password.value !== confirmation.value) { error.value = '两次输入的主密码不一致。'; return; }
+  if (!password.value) { error.value = t('errors.masterRequired'); return; }
+  if (create && password.value !== confirmation.value) { error.value = t('errors.mismatch'); return; }
   busy.value = true;
   error.value = '';
   try {
     await store.unlock(path.value, password.value, create);
     busy.value = false;
     dismiss();
-  } catch (reason) { error.value = String(reason); }
+  } catch (reason) { error.value = errorMessage(reason); }
   finally { busy.value = false; }
 }
 async function lock() {

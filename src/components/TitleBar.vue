@@ -1,19 +1,22 @@
 <template>
   <div class="title-bar" data-tauri-drag-region>
     <div v-if="isWindows" class="window-buttons">
-      <button aria-label="最小化" @click="win?.minimize()"><i class="fa-solid fa-minus"></i></button>
-      <button :aria-label="maximized ? '还原窗口' : '最大化'" @click="win?.toggleMaximize()">
+      <button :aria-label="t('window.minimize')" @click="win?.minimize()"><i class="fa-solid fa-minus"></i></button>
+      <button :aria-label="maximized ? t('window.restore') : t('window.maximize')" @click="win?.toggleMaximize()">
         <i :class="maximized ? 'fa-regular fa-window-restore' : 'fa-regular fa-square'"></i>
       </button>
-      <button class="window-close" aria-label="关闭窗口" @click="win?.close()"><i class="fa-solid fa-xmark"></i></button>
+      <button class="window-close" :aria-label="t('window.close')" @click="win?.close()"><i class="fa-solid fa-xmark"></i></button>
     </div>
   </div>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { platform } from '@tauri-apps/plugin-os';
 import { onMounted, onBeforeUnmount, ref } from 'vue';
+
+const { t } = useI18n();
 const isWindows = isTauri() && platform() === 'windows';
 const win = isWindows ? getCurrentWindow() : null;
 const maximized = ref(false);

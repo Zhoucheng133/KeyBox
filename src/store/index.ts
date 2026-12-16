@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
+import { stored, persist } from './preferences';
 import { invoke } from '@tauri-apps/api/core';
 
 export interface RecordFields {
@@ -14,22 +15,8 @@ export interface RecordSummary extends Omit<RecordFields, 'password'> {
 }
 export type Theme = 'auto' | 'light' | 'dark';
 
-function stored(key: string): unknown {
-  try { return JSON.parse(localStorage.getItem('keybox.' + key) ?? 'null'); }
-  catch { return null; }
-}
-
-function persist(key: string, value: unknown) {
-  try { localStorage.setItem('keybox.' + key, JSON.stringify(value)); }
-  catch { /* The current session still works when local storage is unavailable. */ }
-}
-
 export function fileName(path: string) {
   return path.split(/[\\/]/).pop() || path;
-}
-
-export function recordName(record: RecordSummary) {
-  return record.name || record.username || record.email || '未命名记录';
 }
 
 export const useKeyBox = defineStore('keybox', () => {

@@ -5,7 +5,7 @@
       <header class="modal-header">
         <span class="tile"><i :class="icon" aria-hidden="true"></i></span>
         <h2 :id="titleId">{{ title }}</h2>
-        <button class="icon-button" type="button" aria-label="关闭对话框" :disabled="busy" @click="close">
+        <button class="icon-button" type="button" :aria-label="t('common.closeDialog')" :disabled="busy" @click="close">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </header>
@@ -15,7 +15,10 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { onMounted, onBeforeUnmount, ref, useId } from 'vue';
+
+const { t } = useI18n();
 const props = defineProps<{ title: string; icon: string; busy?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const panel = ref<HTMLElement>();

@@ -10,18 +10,18 @@
         </span>
       </div>
 
-      <p class="eyebrow">安全，从井然有序开始</p>
-      <h1 id="welcome-title">欢迎使用 KeyBox</h1>
-      <p class="welcome-description">管理你的数据库与密钥，一切从这里开始。</p>
+      <p class="eyebrow">{{ t('startup.tagline') }}</p>
+      <h1 id="welcome-title">{{ t('startup.welcome') }}</h1>
+      <p class="welcome-description">{{ t('startup.description') }}</p>
 
       <div class="action-row">
         <button class="action-button action-button-primary" type="button" @click="emit('create')">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
-          <span>添加数据库</span>
+          <span>{{ t('startup.create') }}</span>
         </button>
         <button class="action-button action-button-secondary" type="button" @click="emit('open')">
           <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
-          <span>打开数据库</span>
+          <span>{{ t('startup.open') }}</span>
         </button>
       </div>
 
@@ -30,15 +30,15 @@
           <i class="fa-solid fa-arrow-up-from-bracket"></i>
         </span>
         <div class="drop-copy">
-          <p class="drop-title">{{ isDragging ? '松开以打开数据库' : '拖拽数据库文件到这里' }}</p>
+          <p class="drop-title">{{ isDragging ? t('startup.dropActive') : t('startup.dropTitle') }}</p>
           <p class="drop-description">
-            {{ droppedFileName ? `已识别文件：${droppedFileName}` : '也可以使用上方按钮选择操作' }}
+            {{ droppedFileName ? t('startup.dropFile', { name: droppedFileName }) : t('startup.dropDescription') }}
           </p>
         </div>
-        <span class="drop-hint">拖放打开</span>
+        <span class="drop-hint">{{ t('startup.dropHint') }}</span>
       </div>
       <section class="recent" aria-labelledby="recent-title">
-        <h2 id="recent-title"><i class="fa-solid fa-clock-rotate-left"></i> 最近打开</h2>
+        <h2 id="recent-title"><i class="fa-solid fa-clock-rotate-left"></i> {{ t('startup.recent') }}</h2>
         <ul v-if="history.length" class="recent-list">
           <li v-for="path in history" :key="path">
             <button :title="path" @click="emit('open', path)">
@@ -48,20 +48,20 @@
             </button>
           </li>
         </ul>
-        <p v-else class="recent-empty">打开过的密码库会显示在这里</p>
+        <p v-else class="recent-empty">{{ t('startup.noHistory') }}</p>
       </section>
     </section>
 
     <footer class="startup-footer">
-      <nav class="footer-actions" aria-label="更多选项">
+      <nav class="footer-actions" :aria-label="t('startup.more')">
         <button class="footer-button" type="button" @click="emit('about')">
           <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
-          关于
+          {{ t('common.about') }}
         </button>
         <span class="footer-divider" aria-hidden="true"></span>
         <button class="footer-button" type="button" @click="emit('settings')">
           <i class="fa-solid fa-gear" aria-hidden="true"></i>
-          设置
+          {{ t('common.settings') }}
         </button>
       </nav>
     </footer>
@@ -69,11 +69,14 @@
 </template>
 
 <script lang="ts" setup>
+import { useI18n } from 'vue-i18n';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { fileName } from '../store';
+
+const { t } = useI18n();
 
 defineProps<{ history: string[] }>();
 const emit = defineEmits<{ open: [path?: string]; create: []; about: []; settings: [] }>();

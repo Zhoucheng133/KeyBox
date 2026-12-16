@@ -10,14 +10,14 @@ use std::{io::ErrorKind, path::Path};
 use tempfile::NamedTempFile;
 use zeroize::{ZeroizeOnDrop, Zeroizing};
 
-type Result<T> = std::result::Result<T, String>;
+use crate::error::{VaultError, VaultResult as Result};
 type Key = Zeroizing<[u8; 32]>;
 const APP_ID: u32 = 0x4b425831; // KBX1
 const HEADER: &str = "CREATE TABLE keybox (id INTEGER PRIMARY KEY CHECK(id=1), salt BLOB NOT NULL, wrapped_key BLOB NOT NULL) STRICT";
 const RECORDS: &str = "CREATE TABLE records (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, content BLOB NOT NULL) STRICT";
-const INVALID: &str = "文件格式无效或已损坏，请选择 KeyBox 创建的密码库。";
-const DAMAGED: &str = "记录校验失败，密码库可能已损坏。";
-const CHANGED: &str = "记录已发生变化，请重新打开密码库后再试。";
+const INVALID: &str = "invalidFile";
+const DAMAGED: &str = "damaged";
+const CHANGED: &str = "changed";
 const KEY_CONTEXT: &[u8] = b"KeyBox/v1/data-key";
 
 #[derive(Serialize, Deserialize, ZeroizeOnDrop)]
@@ -55,26 +55,22 @@ pub struct Vault {
     key: Key,
 }
 
-fn sql_error(error: rusqlite::Error) -> String {
-    format!("数据库操作失败：{error}")
-}
-
 fn random<const N: usize>() -> Result<[u8; N]> {
     let mut bytes = [0; N];
-    getrandom::getrandom(&mut bytes).map_err(|_| "无法获取系统随机数。")?;
+    getrandom::getrandom(&mut bytes).map_err(|_| "random")?;
     Ok(bytes)
 }
 
 // These parameters and the associated-data format are part of the v1 file format.
 fn wrapping_key(password: &str, salt: &[u8]) -> Result<Key> {
     if password.is_empty() {
-        return Err("请输入主密码。".into());
+        return Err("masterRequired".into());
     }
     let mut key = Key::default();
-    let params = Params::new(65536, 3, 1, Some(32)).map_err(|_| "密钥参数无效。")?;
+    let params = Params::new(65536, 3, 1, Some(32)).map_err(|_| "invalidKeyParams")?;
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
         .hash_password_into(password.as_bytes(), salt, key.as_mut())
-        .map_err(|_| "生成密钥失败。")?;
+        .map_err(|_| "deriveKey")?;
     Ok(key)
 }
 
@@ -91,7 +87,7 @@ fn seal(key: &Key, data: &[u8], context: &[u8]) -> Result<Vec<u8>> {
                 aad: context,
             },
         )
-        .map_err(|_| "加密失败。")?;
+        .map_err(|_| "encrypt")?;
     output.extend(ciphertext);
     Ok(output)
 }
@@ -118,10 +114,8 @@ fn connect(path: &Path, writable: bool) -> Result<Connection> {
     } else {
         OpenFlags::SQLITE_OPEN_READ_ONLY
     };
-    let db = Connection::open_with_flags(path, flags)
-        .map_err(|_| "无法打开文件，请检查路径与读写权限。")?;
-    db.pragma_update(None, "trusted_schema", false)
-        .map_err(sql_error)?;
+    let db = Connection::open_with_flags(path, flags).map_err(|_| "openFile")?;
+    db.pragma_update(None, "trusted_schema", false)?;
     Ok(db)
 }
 
@@ -131,7 +125,7 @@ struct Header {
 }
 
 fn read_header(db: &Connection) -> Result<Header> {
-    let invalid = |_: rusqlite::Error| INVALID.to_owned();
+    let invalid = |_: rusqlite::Error| VaultError::from(INVALID);
     let app_id: u32 = db
         .query_row("PRAGMA application_id", [], |r| r.get(0))
         .map_err(invalid)?;
@@ -142,7 +136,7 @@ fn read_header(db: &Connection) -> Result<Header> {
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(invalid)?;
     if version != 1 {
-        return Err("此版本的 KeyBox 不支持该密码库格式。".into());
+        return Err("unsupported".into());
     }
     let mut statement = db
         .prepare("SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY name")
@@ -170,33 +164,29 @@ impl Vault {
         let master = wrapping_key(password, &salt)?;
         let key = Key::new(random()?);
         let wrapped = seal(&master, key.as_ref(), KEY_CONTEXT)?;
-        let temp = NamedTempFile::new_in(path.parent().ok_or("请选择保存位置。")?)
-            .map_err(|_| "无法在该目录创建文件。")?;
+        let temp =
+            NamedTempFile::new_in(path.parent().ok_or("choosePath")?).map_err(|_| "createFile")?;
         {
             let mut db = connect(temp.path(), true)?;
-            let tx = db.transaction().map_err(sql_error)?;
-            tx.pragma_update(None, "application_id", APP_ID)
-                .map_err(sql_error)?;
-            tx.pragma_update(None, "user_version", 1)
-                .map_err(sql_error)?;
-            tx.execute_batch(&format!("{HEADER}; {RECORDS};"))
-                .map_err(sql_error)?;
+            let tx = db.transaction()?;
+            tx.pragma_update(None, "application_id", APP_ID)?;
+            tx.pragma_update(None, "user_version", 1)?;
+            tx.execute_batch(&format!("{HEADER}; {RECORDS};"))?;
             tx.execute(
                 "INSERT INTO keybox VALUES (1, ?1, ?2)",
                 params![salt, wrapped],
-            )
-            .map_err(sql_error)?;
-            tx.commit().map_err(sql_error)?;
+            )?;
+            tx.commit()?;
         }
         temp.persist_noclobber(path)
             .map_err(|e| match e.error.kind() {
-                ErrorKind::AlreadyExists => "文件已存在，请选择新的文件名。",
-                _ => "无法保存密码库，请检查目录权限。",
+                ErrorKind::AlreadyExists => "fileExists",
+                _ => "saveFile",
             })?;
         let db = connect(path, true)?;
         let header = read_header(&db)?;
         if header.wrapped_key != wrapped {
-            return Err("目标文件已发生变化。".into());
+            return Err("fileChanged".into());
         }
         Ok(Self {
             db,
@@ -209,8 +199,7 @@ impl Vault {
         let db = connect(path, true)?;
         let header = read_header(&db)?;
         let master = wrapping_key(password, &header.salt)?;
-        let raw = unseal(&master, &header.wrapped_key, KEY_CONTEXT)
-            .map_err(|_| "主密码不正确，或数据库密钥已损坏。")?;
+        let raw = unseal(&master, &header.wrapped_key, KEY_CONTEXT).map_err(|_| "wrongMaster")?;
         let mut key = Key::default();
         key.copy_from_slice(&raw);
         Ok(Self {
@@ -223,20 +212,18 @@ impl Vault {
     // Re-wrap the unchanged data key under a new master password. Records stay untouched.
     pub fn change_password(&mut self, current: &str, new: &str) -> Result<()> {
         if current.is_empty() {
-            return Err("请输入原主密码。".into());
+            return Err("currentRequired".into());
         }
         if new.is_empty() {
-            return Err("请输入新主密码。".into());
+            return Err("newRequired".into());
         }
         let master = wrapping_key(current, &self.salt)?;
-        let wrapped: Vec<u8> = self
-            .db
-            .query_row("SELECT wrapped_key FROM keybox WHERE id=1", [], |r| {
-                r.get(0)
-            })
-            .map_err(sql_error)?;
-        let raw = unseal(&master, &wrapped, KEY_CONTEXT)
-            .map_err(|_| "原主密码不正确，或数据库密钥已损坏。".to_owned())?;
+        let wrapped: Vec<u8> =
+            self.db
+                .query_row("SELECT wrapped_key FROM keybox WHERE id=1", [], |r| {
+                    r.get(0)
+                })?;
+        let raw = unseal(&master, &wrapped, KEY_CONTEXT).map_err(|_| "wrongCurrent")?;
         if raw.as_slice() != &self.key[..] {
             return Err(DAMAGED.into());
         }
@@ -244,17 +231,15 @@ impl Vault {
         let salt = random::<16>()?;
         let new_master = wrapping_key(new, &salt)?;
         let new_wrapped = seal(&new_master, self.key.as_ref(), KEY_CONTEXT)?;
-        let tx = self.db.transaction().map_err(sql_error)?;
-        let count = tx
-            .execute(
-                "UPDATE keybox SET salt=?1, wrapped_key=?2 WHERE id=1",
-                params![salt, new_wrapped],
-            )
-            .map_err(sql_error)?;
+        let tx = self.db.transaction()?;
+        let count = tx.execute(
+            "UPDATE keybox SET salt=?1, wrapped_key=?2 WHERE id=1",
+            params![salt, new_wrapped],
+        )?;
         if count != 1 {
-            return Err("更新主密码失败，请重新打开密码库后再试。".into());
+            return Err("changeMaster".into());
         }
-        tx.commit().map_err(sql_error)?;
+        tx.commit()?;
         self.salt = salt.to_vec();
         Ok(())
     }
@@ -271,14 +256,13 @@ impl Vault {
     pub fn list(&self) -> Result<Vec<Summary>> {
         let mut stmt = self
             .db
-            .prepare("SELECT id, revision, content FROM records ORDER BY rowid DESC")
-            .map_err(sql_error)?;
-        let mut rows = stmt.query([]).map_err(sql_error)?;
+            .prepare("SELECT id, revision, content FROM records ORDER BY rowid DESC")?;
+        let mut rows = stmt.query([])?;
         let mut items = Vec::new();
-        while let Some(row) = rows.next().map_err(sql_error)? {
-            let id: String = row.get(0).map_err(sql_error)?;
-            let revision = row.get(1).map_err(sql_error)?;
-            let blob: Vec<u8> = row.get(2).map_err(sql_error)?;
+        while let Some(row) = rows.next()? {
+            let id: String = row.get(0)?;
+            let revision = row.get(1)?;
+            let blob: Vec<u8> = row.get(2)?;
             items.push(self.decode(&id, revision, &blob)?.summary(id, revision));
         }
         Ok(items)
@@ -298,7 +282,7 @@ impl Vault {
 
     pub fn save(&self, fields: Fields, target: Option<(String, i64)>) -> Result<Summary> {
         if fields.password.is_empty() {
-            return Err("请填写记录密码。".into());
+            return Err("passwordRequired".into());
         }
         let editing = target.is_some();
         let (id, previous) = match target {
@@ -306,42 +290,34 @@ impl Vault {
             None => (format!("{:032x}", u128::from_be_bytes(random()?)), 0),
         };
         let revision = previous.checked_add(1).ok_or(CHANGED)?;
-        let raw = Zeroizing::new(serde_json::to_vec(&fields).map_err(|_| "无法保存记录。")?);
+        let raw = Zeroizing::new(serde_json::to_vec(&fields).map_err(|_| "saveRecord")?);
         let blob = seal(
             &self.key,
             &raw,
             format!("record/{id}/{revision}").as_bytes(),
         )?;
         if editing {
-            let count = self
-                .db
-                .execute(
-                    "UPDATE records SET revision=?1, content=?2 WHERE id=?3 AND revision=?4",
-                    params![revision, blob, id, previous],
-                )
-                .map_err(sql_error)?;
+            let count = self.db.execute(
+                "UPDATE records SET revision=?1, content=?2 WHERE id=?3 AND revision=?4",
+                params![revision, blob, id, previous],
+            )?;
             if count == 0 {
                 return Err(CHANGED.into());
             }
         } else {
-            self.db
-                .execute(
-                    "INSERT INTO records VALUES (?1,?2,?3)",
-                    params![id, revision, blob],
-                )
-                .map_err(sql_error)?;
+            self.db.execute(
+                "INSERT INTO records VALUES (?1,?2,?3)",
+                params![id, revision, blob],
+            )?;
         }
         Ok(fields.summary(id, revision))
     }
 
     pub fn delete(&self, id: &str, revision: i64) -> Result<()> {
-        let count = self
-            .db
-            .execute(
-                "DELETE FROM records WHERE id=?1 AND revision=?2",
-                params![id, revision],
-            )
-            .map_err(sql_error)?;
+        let count = self.db.execute(
+            "DELETE FROM records WHERE id=?1 AND revision=?2",
+            params![id, revision],
+        )?;
         if count == 0 {
             return Err(CHANGED.into());
         }

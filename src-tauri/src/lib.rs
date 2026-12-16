@@ -1,5 +1,7 @@
+mod error;
 mod vault;
 
+use error::VaultResult;
 use std::{path::Path, sync::Mutex};
 use tauri::State;
 use vault::{Fields, Summary, Vault};
@@ -9,17 +11,14 @@ use zeroize::Zeroizing;
 struct Session(Mutex<Option<Vault>>);
 
 impl Session {
-    fn with<T>(&self, action: impl FnOnce(&Vault) -> Result<T, String>) -> Result<T, String> {
-        let guard = self.0.lock().map_err(|_| "密码库会话异常。")?;
-        action(guard.as_ref().ok_or("请先解锁密码库。")?)
+    fn with<T>(&self, action: impl FnOnce(&Vault) -> VaultResult<T>) -> VaultResult<T> {
+        let guard = self.0.lock().map_err(|_| "session")?;
+        action(guard.as_ref().ok_or("locked")?)
     }
 
-    fn with_mut<T>(
-        &self,
-        action: impl FnOnce(&mut Vault) -> Result<T, String>,
-    ) -> Result<T, String> {
-        let mut guard = self.0.lock().map_err(|_| "密码库会话异常。")?;
-        action(guard.as_mut().ok_or("请先解锁密码库。")?)
+    fn with_mut<T>(&self, action: impl FnOnce(&mut Vault) -> VaultResult<T>) -> VaultResult<T> {
+        let mut guard = self.0.lock().map_err(|_| "session")?;
+        action(guard.as_mut().ok_or("locked")?)
     }
 }
 
@@ -32,7 +31,7 @@ fn existing_files(paths: Vec<String>) -> Vec<String> {
 }
 
 #[tauri::command(async)]
-fn inspect_database(path: String) -> Result<(), String> {
+fn inspect_database(path: String) -> VaultResult<()> {
     vault::inspect(Path::new(&path))
 }
 
@@ -42,9 +41,9 @@ fn unlock_database(
     path: String,
     password: String,
     create: bool,
-) -> Result<Vec<Summary>, String> {
+) -> VaultResult<Vec<Summary>> {
     let password = Zeroizing::new(password);
-    let mut guard = state.0.lock().map_err(|_| "密码库会话异常。")?;
+    let mut guard = state.0.lock().map_err(|_| "session")?;
     let path = Path::new(&path);
     let vault = if create {
         Vault::create(path, &password)?
@@ -61,20 +60,20 @@ fn change_master_password(
     state: State<'_, Session>,
     current: String,
     new: String,
-) -> Result<(), String> {
+) -> VaultResult<()> {
     let current = Zeroizing::new(current);
     let new = Zeroizing::new(new);
     state.with_mut(|vault| vault.change_password(&current, &new))
 }
 
 #[tauri::command]
-fn lock_database(state: State<'_, Session>) -> Result<(), String> {
-    state.0.lock().map_err(|_| "密码库会话异常。")?.take();
+fn lock_database(state: State<'_, Session>) -> VaultResult<()> {
+    state.0.lock().map_err(|_| "session")?.take();
     Ok(())
 }
 
 #[tauri::command(async)]
-fn record_password(state: State<'_, Session>, id: String, revision: i64) -> Result<String, String> {
+fn record_password(state: State<'_, Session>, id: String, revision: i64) -> VaultResult<String> {
     state.with(|vault| vault.password(&id, revision))
 }
 
@@ -83,12 +82,12 @@ fn save_record(
     state: State<'_, Session>,
     fields: Fields,
     target: Option<(String, i64)>,
-) -> Result<Summary, String> {
+) -> VaultResult<Summary> {
     state.with(|vault| vault.save(fields, target))
 }
 
 #[tauri::command(async)]
-fn delete_record(state: State<'_, Session>, id: String, revision: i64) -> Result<(), String> {
+fn delete_record(state: State<'_, Session>, id: String, revision: i64) -> VaultResult<()> {
     state.with(|vault| vault.delete(&id, revision))
 }
 
