@@ -1,19 +1,6 @@
 <template>
   <main class="startup-page" :style="{'padding-top': isWindows ? '24px' : '40px'}">
-    <header class="startup-header">
-      <div class="brand-lockup" aria-label="KeyBox">
-        <span class="brand-icon" aria-hidden="true">
-          <i class="fa-solid fa-key"></i>
-        </span>
-        <span class="brand-name">KeyBox</span>
-      </div>
-
-      <span class="privacy-note">
-        <i class="fa-solid fa-lock" aria-hidden="true"></i>
-        数据留在本地
-      </span>
-    </header>
-
+    
     <section class="welcome-content" aria-labelledby="welcome-title">
       <div class="welcome-mark" aria-hidden="true">
         <span class="mark-orbit mark-orbit-one"></span>
