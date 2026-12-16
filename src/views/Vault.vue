@@ -142,6 +142,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { computed, ref, watch } from 'vue';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import Modal from '../components/Modal.vue';
 import PasswordInput from '../components/PasswordInput.vue';
 import { fileName, useKeyBox, type RecordFields, type RecordSummary } from '../store';
@@ -167,9 +168,9 @@ const copiedField = ref<string | null>(null);
 let copyTimeout: number | null = null;
 
 async function copyText(text: string, fieldKey: string) {
-  if (!text || busy.value) return;
+  if (!text) return;
   try {
-    await navigator.clipboard.writeText(text);
+    await writeText(text);
     copiedField.value = fieldKey;
     if (copyTimeout) clearTimeout(copyTimeout);
     copyTimeout = window.setTimeout(() => {
@@ -177,8 +178,8 @@ async function copyText(text: string, fieldKey: string) {
         copiedField.value = null;
       }
     }, 1500);
-  } catch (err) {
-    console.error('Failed to copy text:', err);
+  } catch (reason) {
+    report(reason);
   }
 }
 
