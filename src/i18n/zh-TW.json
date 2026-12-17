@@ -126,6 +126,7 @@
     "newRequired": "請輸入新主密碼。",
     "wrongCurrent": "目前的主密碼不正確，或資料庫金鑰已損毀。",
     "changeMaster": "更新主密碼失敗，請重新開啟密碼庫後再試一次。",
+    "nameRequired": "請填寫名稱。",
     "passwordRequired": "請填寫這筆記錄的密碼。",
     "saveRecord": "無法儲存記錄。",
     "desktopOnly": "請在 KeyBox 桌面應用程式中開啟本機密碼庫。",

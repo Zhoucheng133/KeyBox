@@ -126,6 +126,7 @@
     "newRequired": "Enter a new master password.",
     "wrongCurrent": "The current master password is incorrect or the vault key is damaged.",
     "changeMaster": "Couldn’t update the master password. Reopen the vault and try again.",
+    "nameRequired": "Enter a name for this entry.",
     "passwordRequired": "Enter a password for this entry.",
     "saveRecord": "Couldn’t save the entry.",
     "desktopOnly": "Open local vaults in the KeyBox desktop app.",

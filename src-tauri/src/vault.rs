@@ -281,6 +281,9 @@ impl Vault {
     }
 
     pub fn save(&self, fields: Fields, target: Option<(String, i64)>) -> Result<Summary> {
+        if fields.name.trim().is_empty() {
+            return Err("nameRequired".into());
+        }
         if fields.password.is_empty() {
             return Err("passwordRequired".into());
         }

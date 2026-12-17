@@ -94,8 +94,8 @@
     <Transition name="modal">
       <Modal v-if="dialog" :title="dialogTitle" :icon="dialogIcon" :busy="busy" @close="dismiss">
         <form v-if="dialog === 'edit'" novalidate @submit.prevent="save">
-          <label for="entry-name">{{ t('entry.name') }}</label>
-          <input id="entry-name" data-focus v-model="fields.name" :placeholder="t('entry.nameHint')" autocomplete="off" />
+          <label for="entry-name">{{ t('entry.name') }} <small>{{ t('entry.required') }}</small></label>
+          <input id="entry-name" data-focus v-model="fields.name" :placeholder="t('entry.nameHint')" autocomplete="off" required />
           <div class="form-pair">
             <div><label for="entry-user">{{ t('entry.username') }}</label><input id="entry-user" v-model="fields.username" autocomplete="off" /></div>
             <div><label for="entry-email">{{ t('entry.email') }}</label><input id="entry-email" v-model="fields.email" autocomplete="off" /></div>
@@ -243,10 +243,12 @@ async function edit(item?: RecordSummary) {
 }
 async function save() {
   if (busy.value) return;
+  const name = fields.value.name.trim();
+  if (!name) { error.value = t('errors.nameRequired'); return; }
   if (!fields.value.password) { error.value = t('errors.passwordRequired'); return; }
   busy.value = true;
   try {
-    selectedId.value = await store.saveRecord(fields.value, editing.value);
+    selectedId.value = await store.saveRecord({ ...fields.value, name }, editing.value);
     if (!filtered.value.some(r => r.id === selectedId.value)) query.value = '';
     busy.value = false;
     dismiss();

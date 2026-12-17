@@ -126,6 +126,7 @@
     "newRequired": "请输入新主密码。",
     "wrongCurrent": "原主密码不正确，或数据库密钥已损坏。",
     "changeMaster": "更新主密码失败，请重新打开密码库后再试。",
+    "nameRequired": "请填写名称。",
     "passwordRequired": "请填写记录密码。",
     "saveRecord": "无法保存记录。",
     "desktopOnly": "请在 KeyBox 桌面应用中打开本地密码库。",
