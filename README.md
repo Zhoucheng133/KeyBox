@@ -2,7 +2,7 @@
 
 <img src="src-tauri/icons/icon.png" width="100" alt="KeyBox icon" />
 
-[English](./README.en.md) | 简体中文
+[English](./documents/en.md) | 简体中文
 
 一个本地优先的桌面密码管理器。每个密码库都是独立的加密 SQLite 文件，你可以把它保存在自己选择的位置。
 
@@ -19,6 +19,12 @@
 - **拖拽打开**：可将密码库文件拖拽到启动页直接打开。
 - **外观与语言**：支持浅色 / 深色 / 跟随系统主题，内置 English、简体中文、繁體中文。
 - **桌面应用**：基于 Tauri 2 构建，数据保存在本机，不依赖云服务。
+
+## 截图
+
+<img src="screenshots/cn/cn1.png" width="600px" alt="Screenshot CN 1">
+
+<img src="screenshots/cn/cn2.png" width="600px" alt="Screenshot CN 1">
 
 ## 安全说明
 

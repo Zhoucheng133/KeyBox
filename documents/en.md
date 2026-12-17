@@ -1,8 +1,8 @@
 # KeyBox
 
-<img src="src-tauri/icons/icon.png" width="100" alt="KeyBox icon" />
+<img src="../src-tauri/icons/icon.png" width="100" alt="KeyBox icon" />
 
-English | [简体中文](./README.md)
+English | [简体中文](../README.md)
 
 A local-first desktop password manager. Each vault is a standalone encrypted SQLite file that you can store wherever you want.
 
@@ -19,6 +19,12 @@ A local-first desktop password manager. Each vault is a standalone encrypted SQL
 - **Drag and drop**: Drop a vault file onto the startup screen to open it.
 - **Appearance & language**: Light / Dark / System theme, with English, Simplified Chinese, and Traditional Chinese built in.
 - **Desktop app**: Built with Tauri 2. Data stays on your device, with no cloud service required.
+
+## Screenshots
+
+<img src="../screenshots/en/en1.png" width="600px" alt="Screenshot EN 1">
+
+<img src="../screenshots/en/en2.png" width="600px" alt="Screenshot EN 1">
 
 ## Security Notes
 
