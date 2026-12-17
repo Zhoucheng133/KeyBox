@@ -83,7 +83,9 @@
     "save": "Save entry",
     "edit": "Edit entry",
     "untitled": "Untitled entry",
-    "deleteConfirm": "Delete “{name}”? This entry can’t be recovered."
+    "deleteConfirm": "Delete “{name}”? This entry can’t be recovered.",
+    "addUsername": "Add username",
+    "addEmail": "Add email"
   },
   "change": {
     "title": "Change master password",

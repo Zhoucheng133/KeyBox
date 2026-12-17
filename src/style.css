@@ -84,7 +84,9 @@ input::-ms-reveal { display: none; }
 .file-card small, .setting-line small, .form-note { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
 .form-note { margin-top: 10px; }
 .error-text { color: var(--danger); font-size: 12px; margin-top: 12px; overflow-wrap: anywhere; }
-.form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.add-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.add-field-button { margin-top: 14px; width: 100%; justify-content: center; border-style: dashed; }
+.add-field-row .add-field-button { margin-top: 0; }
 .message, .about p { color: var(--secondary); font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
 .segments { display: flex; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .segments button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; height: 34px; border-radius: 8px; font-size: 12px; color: var(--secondary); }

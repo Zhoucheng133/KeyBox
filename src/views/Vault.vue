@@ -96,10 +96,33 @@
         <form v-if="dialog === 'edit'" novalidate @submit.prevent="save">
           <label for="entry-name">{{ t('entry.name') }} <small>{{ t('entry.required') }}</small></label>
           <input id="entry-name" data-focus v-model="fields.name" :placeholder="t('entry.nameHint')" autocomplete="off" required />
-          <div class="form-pair">
-            <div><label for="entry-user">{{ t('entry.username') }}</label><input id="entry-user" v-model="fields.username" autocomplete="off" /></div>
-            <div><label for="entry-email">{{ t('entry.email') }}</label><input id="entry-email" v-model="fields.email" autocomplete="off" /></div>
+
+          <div v-if="!showUsername && !showEmail" class="add-field-row">
+            <button class="btn add-field-button" type="button" @click="showUsername = true">
+              <i class="fa-solid fa-plus"></i> {{ t('entry.addUsername') }}
+            </button>
+            <button class="btn add-field-button" type="button" @click="showEmail = true">
+              <i class="fa-solid fa-plus"></i> {{ t('entry.addEmail') }}
+            </button>
           </div>
+          <template v-else>
+            <template v-if="showUsername">
+              <label for="entry-user">{{ t('entry.username') }}</label>
+              <input id="entry-user" v-model="fields.username" autocomplete="off" />
+            </template>
+            <button v-else class="btn add-field-button" type="button" @click="showUsername = true">
+              <i class="fa-solid fa-plus"></i> {{ t('entry.addUsername') }}
+            </button>
+
+            <template v-if="showEmail">
+              <label for="entry-email">{{ t('entry.email') }}</label>
+              <input id="entry-email" v-model="fields.email" autocomplete="off" />
+            </template>
+            <button v-else class="btn add-field-button" type="button" @click="showEmail = true">
+              <i class="fa-solid fa-plus"></i> {{ t('entry.addEmail') }}
+            </button>
+          </template>
+
           <label for="entry-pass">{{ t('entry.password') }} <small>{{ t('entry.required') }}</small></label>
           <PasswordInput id="entry-pass" v-model="fields.password" required />
           <p v-if="error" class="error-text" role="alert">{{ error }}</p>
@@ -202,6 +225,8 @@ const busy = ref(false);
 const error = ref('');
 const blank = (): RecordFields => ({ name: '', username: '', email: '', password: '' });
 const fields = ref(blank());
+const showUsername = ref(false);
+const showEmail = ref(false);
 const currentPassword = ref('');
 const newPassword = ref('');
 const confirmPassword = ref('');
@@ -214,6 +239,8 @@ function dismiss() {
   dialog.value = null;
   fields.value = blank();
   editing.value = undefined;
+  showUsername.value = false;
+  showEmail.value = false;
   currentPassword.value = '';
   newPassword.value = '';
   confirmPassword.value = '';
@@ -237,6 +264,8 @@ async function edit(item?: RecordSummary) {
   try {
     fields.value = item ? { name: item.name, username: item.username, email: item.email, password: await store.readPassword(item) } : blank();
     editing.value = item;
+    showUsername.value = !!fields.value.username;
+    showEmail.value = !!fields.value.email;
     dialog.value = 'edit';
   } catch (reason) { report(reason); }
   finally { busy.value = false; }

@@ -83,7 +83,9 @@
     "save": "保存记录",
     "edit": "编辑记录",
     "untitled": "未命名记录",
-    "deleteConfirm": "确定删除「{name}」？删除后无法恢复这条记录。"
+    "deleteConfirm": "确定删除「{name}」？删除后无法恢复这条记录。",
+    "addUsername": "添加用户名",
+    "addEmail": "添加邮箱"
   },
   "change": {
     "title": "修改主密码",

@@ -83,7 +83,9 @@
     "save": "儲存記錄",
     "edit": "編輯記錄",
     "untitled": "未命名記錄",
-    "deleteConfirm": "確定要刪除「{name}」嗎？刪除後無法復原這筆記錄。"
+    "deleteConfirm": "確定要刪除「{name}」嗎？刪除後無法復原這筆記錄。",
+    "addUsername": "新增使用者名稱",
+    "addEmail": "新增電子郵件"
   },
   "change": {
     "title": "更改主密碼",
